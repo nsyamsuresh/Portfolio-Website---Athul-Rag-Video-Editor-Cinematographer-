@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ATHUL RAG — Editor & Cinematographer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600&family=Playfair+Display:ital@1&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --black: #080808;
+    --offblack: #0f0f0f;
+    --dark: #161616;
+    --mid: #2a2a2a;
+    --grey: #6b6b6b;
+    --silver: #a8a8a8;
+    --offwhite: #e8e6e1;
+    --white: #f5f4f0;
+    --accent: #c8a96e;
+    --accent2: #8c6d3f;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--black);
+    color: var(--offwhite);
+    font-family: 'Inter', sans-serif;
+    font-weight: 300;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* CUSTOM CURSOR */
+  .cursor {
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    position: fixed;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9999;
+    transition: transform 0.1s ease;
+    mix-blend-mode: difference;
+  }
+  .cursor-follower {
+    width: 36px; height: 36px;
+    border: 1px solid rgba(200,169,110,0.4);
+    border-radius: 50%;
+    position: fixed;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9998;
+    transition: transform 0.25s ease, width 0.3s, height 0.3s, border-color 0.3s;
+  }
+  .cursor-follower.hover {
+    width: 64px; height: 64px;
+    border-color: var(--accent);
+  }
+
+/* CINEMATIC SCREEN-SPLIT LOADER */
+  #loader {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  /* Shutters slicing the screen into two halves horizontally */
+  .shutter-top, .shutter-bottom {
+    position: absolute;
+    left: 0; width: 100%; height: 50.5%; /* 50.5% prevents a hairline gap in the middle */
+    background: var(--black);
+    z-index: 1;
+    transition: transform 1.4s cubic-bezier(0.85, 0, 0.15, 1);
+  }
+  .shutter-top { top: 0; transform-origin: top; }
+  .shutter-bottom { bottom: 0; transform-origin: bottom; }
+
+  /* Smoothly tear open the top and bottom halves */
+  #loader.reveal .shutter-top { transform: translateY(-100%); }
+  #loader.reveal .shutter-bottom { transform: translateY(100%); }
+
+  /* Elegant framing border that expands from the center */
+  .lens-frame {
+    position: absolute;
+    inset: 40px;
+    border: 1px solid var(--accent);
+    opacity: 0;
+    transform: scale(0.92);
+    z-index: 2;
+    pointer-events: none;
+    transition: transform 1.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 1.2s ease;
+  }
+  #loader.reveal .lens-frame {
+    transform: scale(1);
+    opacity: 0.2;
+  }
+
+  /* Typography Layering */
+  .loader-content {
+    position: relative;
+    z-index: 3;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    transition: opacity 0.5s ease;
+  }
+  #loader.reveal .loader-content {
+    opacity: 0;
+  }
+
+  .loader-title-wrapper {
+    overflow: hidden;
+    display: flex;
+    gap: 20px;
+  }
+
+  .loader-word {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(64px, 14vw, 160px);
+    letter-spacing: 0.1em;
+    color: var(--white);
+    transform: translateY(100%);
+    animation: wordRise 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  
+  /* Make the word 'RAG' start as an empty gold stroke, then slowly fill in */
+  .loader-word.animate-outline {
+    animation: wordRise 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards,
+               strokeFill 1.5s ease 0.6s forwards;
+    color: transparent;
+    -webkit-text-stroke: 1px var(--accent);
+  }
+
+  .loader-tagline {
+    font-size: 10px;
+    letter-spacing: 0.6em;
+    color: var(--silver);
+    text-transform: uppercase;
+    opacity: 0;
+    transform: translateY(15px);
+    animation: tagFadeIn 1s ease 0.8s forwards;
+  }
+
+  @keyframes wordRise {
+    to { transform: translateY(0); }
+  }
+
+  @keyframes strokeFill {
+    to { color: var(--white); -webkit-text-stroke: 1px transparent; }
+  }
+
+  @keyframes tagFadeIn {
+    to { opacity: 1; transform: translateY(0); }
+  }
+  /* NAV */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 28px 48px;
+    mix-blend-mode: difference;
+  }
+  .nav-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    letter-spacing: 0.2em;
+    color: var(--white);
+    text-decoration: none;
+  }
+  .nav-links {
+    display: flex; gap: 40px; list-style: none;
+  }
+  .nav-links a {
+    color: var(--silver);
+    text-decoration: none;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    transition: color 0.3s;
+  }
+  .nav-links a:hover { color: var(--white); }
+
+  /* HERO */
+  #hero {
+    height: 100vh;
+    position: relative;
+    display: flex; align-items: flex-end;
+    overflow: hidden;
+  }
+  .hero-video-bg {
+    position: absolute; inset: 0;
+    z-index: 0;
+  }
+  .hero-video-bg video {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    opacity: 0.35;
+  }
+  .hero-video-bg::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, var(--black) 0%, rgba(8,8,8,0.4) 50%, rgba(8,8,8,0.2) 100%);
+  }
+  .hero-content {
+    position: relative; z-index: 1;
+    padding: 0 48px 72px;
+    width: 100%;
+  }
+  .hero-eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 20px;
+    opacity: 0;
+    animation: fadeUp 1s cubic-bezier(0.16,1,0.3,1) 1.6s forwards;
+  }
+  .hero-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(72px, 14vw, 180px);
+    line-height: 0.85;
+    letter-spacing: 0.02em;
+    color: var(--white);
+    margin-bottom: 40px;
+  }
+  .hero-title .line {
+    display: block;
+
+  }
+  .hero-title .line:nth-child(1) { animation-delay: 1.4s; }
+  .hero-title .line:nth-child(2) { animation-delay: 1.5s; color: transparent; -webkit-text-stroke: 1px var(--offwhite); }
+  .hero-sub {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 32px;
+    opacity: 0;
+    animation: fadeUp 1s cubic-bezier(0.16,1,0.3,1) 1.7s forwards;
+  }
+  .hero-tagline {
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--silver);
+  }
+  .hero-tagline em {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+    font-size: 15px;
+  }
+  .scroll-cue {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    color: var(--grey);
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  .scroll-line {
+    width: 1px; height: 48px;
+    background: var(--mid);
+    position: relative;
+    overflow: hidden;
+  }
+  .scroll-line::after {
+    content: '';
+    position: absolute; top: -100%; left: 0;
+    width: 100%; height: 100%;
+    background: var(--accent);
+    animation: scrollDown 1.5s ease-in-out infinite;
+  }
+  @keyframes scrollDown {
+    to { top: 200%; }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* MARQUEE */
+  .marquee-wrap {
+    overflow: hidden;
+    border-top: 1px solid var(--mid);
+    border-bottom: 1px solid var(--mid);
+    padding: 16px 0;
+    background: var(--offblack);
+  }
+  .marquee-track {
+    display: flex; gap: 0;
+    width: max-content;
+    animation: marquee 20s linear infinite;
+  }
+  .marquee-item {
+    white-space: nowrap;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.3em;
+    color: var(--grey);
+    padding: 0 40px;
+  }
+  .marquee-dot {
+    color: var(--accent);
+    font-size: 20px;
+    line-height: 0;
+    vertical-align: middle;
+  }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+
+/* SECTIONS */
+  section { padding: 120px 48px; }
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 60px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .section-label::before {
+    content: '';
+    display: block;
+    width: 40px; height: 1px;
+    background: var(--accent);
+  }
+  
+  /* ABOUT */
+  #about {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: center;
+  }
+  .about-img-wrap {
+    position: relative;
+    aspect-ratio: 3/4;
+    overflow: hidden;
+  }
+  .about-img-wrap img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    filter: grayscale(20%) contrast(1.1);
+    transform: scale(1.05);
+    transition: transform 0.8s ease;
+  }
+  .about-img-wrap:hover img { transform: scale(1); }
+  .about-img-frame {
+    position: absolute;
+    inset: 16px;
+    border: 1px solid rgba(200,169,110,0.2);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .about-right {}
+
+  .about-heading {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(40px, 6vw, 80px);
+    line-height: 1;
+    letter-spacing: 0.05em;
+    color: var(--white);
+    margin-bottom: 32px;
+  }
+  .about-heading span {
+    color: transparent;
+    -webkit-text-stroke: 1px var(--accent);
+  }
+  .about-body {
+    color: var(--silver);
+    font-size: 15px;
+    line-height: 1.8;
+    margin-bottom: 48px;
+    max-width: 480px;
+  }
+  .stats-row {
+    display: flex; gap: 48px;
+    padding-top: 48px;
+    border-top: 1px solid var(--mid);
+  }
+  .stat { }
+  .stat-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 56px;
+    line-height: 1;
+    color: var(--white);
+    letter-spacing: 0.05em;
+  }
+  .stat-num span { color: var(--accent); }
+  .stat-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--grey);
+    margin-top: 4px;
+  }
+
+  /* WORKS / VIDEO GRID */
+  #works { padding: 120px 0; }
+  #works .section-label { padding: 0 48px; }
+  .works-header {
+    padding: 0 48px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    margin-bottom: 60px;
+  }
+  .works-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(40px, 7vw, 90px);
+    line-height: 1;
+    letter-spacing: 0.05em;
+    color: var(--white);
+  }
+  .works-title em {
+    color: transparent;
+    -webkit-text-stroke: 1px var(--grey);
+    font-style: normal;
+  }
+
+/* Masonry-style grid - COMPACT & FILL-OPTIMIZED */
+/* HIGH-END MASONRY FLEX TRACKS */
+  .video-masonry-container {
+    display: flex !important;
+    gap: 24px !important;
+    padding: 0 48px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .masonry-column {
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 24px !important;
+  }
+
+  .video-item {
+    position: relative !important;
+    overflow: hidden !important;
+    cursor: none !important;
+    background: #000 !important;
+    width: 100% !important;
+    display: block !important;
+    content-visibility: auto;
+  }
+
+  /* HARD LOCK COMPOSITION PARAMETERS - NO ZOOM OR STRETCH POSSIBLE */
+  .video-item.format-wide {
+    aspect-ratio: 16/9 !important;
+  }
+
+  .video-item.format-vertical {
+    aspect-ratio: 9/16 !important;
+  }
+
+  /* Video asset edge containment */
+  .video-item video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important; /* Locks and scales fluidly inside clean frame bounds */
+    display: block !important;
+    transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.4s;
+    opacity: 0.7;
+  }
+
+  .video-item:hover video {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+
+  .video-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(8,8,8,0.8) 0%, transparent 60%);
+    opacity: 0;
+    transition: opacity 0.4s;
+    display: flex; align-items: flex-end; padding: 24px;
+    z-index: 2;
+  }
+
+  .video-item:hover .video-overlay { opacity: 1; }
+
+  .video-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+  }
+
+  /* Responsive Mobile/Phone safe collapse stack */
+  @media (max-width: 768px) {
+    .video-masonry-container {
+      flex-direction: column !important;
+      padding: 0 20px !important;
+      gap: 16px !important;
+    }
+    .masonry-column {
+      gap: 16px !important;
+    }
+  }
+
+
+
+  /* SERVICES */
+  #services {
+    background: var(--offblack);
+    border-top: 1px solid var(--mid);
+    border-bottom: 1px solid var(--mid);
+  }
+  .services-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+  }
+  .service-item {
+    padding: 48px 0;
+    border-bottom: 1px solid var(--mid);
+    display: grid;
+    grid-template-columns: 60px 1fr;
+    gap: 24px;
+    align-items: start;
+    transition: background 0.3s;
+    padding-right: 40px;
+  }
+  .service-item:nth-child(odd) { border-right: 1px solid var(--mid); padding-right: 80px; }
+  .service-item:nth-last-child(-n+2) { border-bottom: none; }
+  .service-item:hover { background: var(--dark); }
+  .service-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    padding-top: 4px;
+  }
+  .service-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 0.05em;
+    color: var(--white);
+    margin-bottom: 12px;
+  }
+  .service-desc {
+    font-size: 13px;
+    color: var(--grey);
+    line-height: 1.7;
+  }
+
+  /* STILLS / PHOTOS */
+  #stills { }
+  .stills-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+  }
+  .still-item {
+    overflow: hidden;
+    aspect-ratio: 3/4;
+    position: relative;
+  }
+  .still-item img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    filter: grayscale(30%);
+    transition: transform 0.6s ease, filter 0.4s;
+  }
+  .still-item:hover img { transform: scale(1.06); filter: grayscale(0%); }
+
+  /* CONTACT */
+  #contact {
+    min-height: 80vh;
+    display: flex; flex-direction: column; justify-content: center;
+    background: var(--offblack);
+    border-top: 1px solid var(--mid);
+    position: relative;
+    overflow: hidden;
+  }
+  #contact::before {
+    content: 'CONTACT';
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(100px, 20vw, 260px);
+    position: absolute;
+    bottom: -0.15em; left: 48px;
+    color: transparent;
+    -webkit-text-stroke: 1px var(--mid);
+    pointer-events: none;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+  .contact-inner { position: relative; z-index: 1; }
+  .contact-heading {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(48px, 9vw, 110px);
+    line-height: 0.95;
+    letter-spacing: 0.03em;
+    color: var(--white);
+    margin-bottom: 48px;
+  }
+  .contact-heading span { color: var(--accent); }
+  .contact-links {
+    display: flex; flex-direction: column; gap: 24px;
+  }
+  .contact-link-item {
+    display: flex; align-items: center; gap: 20px;
+    text-decoration: none;
+    color: var(--silver);
+    font-size: 15px;
+    letter-spacing: 0.05em;
+    transition: color 0.3s;
+    width: fit-content;
+    group: true;
+  }
+  .contact-link-item:hover { color: var(--white); }
+  .contact-link-item:hover .cl-icon { border-color: var(--accent); color: var(--accent); }
+  .cl-icon {
+    width: 44px; height: 44px;
+    border: 1px solid var(--mid);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    transition: border-color 0.3s, color 0.3s;
+    flex-shrink: 0;
+    color: var(--grey);
+  }
+  .cl-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--grey);
+    display: block;
+    margin-bottom: 2px;
+  }
+  .cl-value { font-size: 17px; color: var(--offwhite); }
+
+  /* FOOTER */
+  footer {
+    padding: 32px 48px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-top: 1px solid var(--mid);
+    background: var(--black);
+  }
+  .footer-copy {
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--grey);
+    text-transform: uppercase;
+  }
+  .footer-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.3em;
+    color: var(--mid);
+  }
+
+  /* REVEAL ANIMATIONS */
+  .reveal {
+    opacity: 0;
+    transform: translateY(40px);
+    transition: opacity 0.9s cubic-bezier(0.16,1,0.3,1), transform 0.9s cubic-bezier(0.16,1,0.3,1);
+  }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+  .reveal-delay-1 { transition-delay: 0.1s; }
+  .reveal-delay-2 { transition-delay: 0.2s; }
+  .reveal-delay-3 { transition-delay: 0.3s; }
+
+  /* MOBILE */
+  @media (max-width: 768px) {
+    nav { padding: 20px 24px; }
+    .nav-links { display: none; }
+    section { padding: 80px 24px; }
+    #about { grid-template-columns: 1fr; }
+    .about-img-wrap { aspect-ratio: 3/4; max-height: 400px; }
+    .video-grid { grid-template-columns: 1fr 1fr; }
+    .video-item:nth-child(1) { grid-column: span 2; }
+    .video-item:nth-child(5) { grid-column: span 2; }
+    .services-grid { grid-template-columns: 1fr; }
+    .service-item:nth-child(odd) { border-right: none; padding-right: 0; }
+    .service-item:nth-last-child(-n+2) { border-bottom: 1px solid var(--mid); }
+    .service-item:last-child { border-bottom: none; }
+    .stills-grid { grid-template-columns: 1fr 1fr; }
+    .hero-content { padding: 0 24px 48px; }
+    .works-header { padding: 0 24px; flex-direction: column; align-items: flex-start; gap: 16px; }
+    footer { flex-direction: column; gap: 16px; text-align: center; }
+    #contact::before { font-size: 60px; }
+  }
+
+/* COMPLETE MOBILE SYSTEM OPTIMIZATION */
+  @media (max-width: 768px) {
+    /* 1. Kill the custom desktop cursor elements cleanly on mobile touch screens */
+    .cursor, .cursor-follower { display: none !important; }
+    body { cursor: auto !important; }
+
+    /* 2. Scale down typography safely to avoid text clipping */
+    nav { padding: 16px 24px; }
+    .nav-logo { font-size: 18px; }
+    .nav-links { display: none; }
+    
+    section { padding: 60px 20px; }
+    
+    .hero-content { padding: 0 20px 32px; }
+    .hero-title { font-size: clamp(54px, 16vw, 80px); line-height: 0.95; }
+    .hero-sub { margin-top: 24px; }
+
+    /* 3. Re-structure the split layouts to safe single vertical stacks */
+    #about { grid-template-columns: 1fr; gap: 40px; }
+    .about-img-wrap { max-height: 360px; }
+    .about-heading { font-size: clamp(36px, 10vw, 52px); }
+    .stats-row { gap: 24px; justify-content: space-between; }
+    .stat-num { font-size: 40px; }
+
+    /* 4. Smooth out the Video Masonry Grid so items don't stretch */
+    .works-header { padding: 0 20px; margin-bottom: 32px; }
+    .works-title { font-size: clamp(36px, 10vw, 60px); }
+    
+    .video-grid { 
+      grid-template-columns: 1fr; /* Force a singular clean scrolling stack */
+      gap: 16px; 
+      padding: 0 16px; 
+    }
+    .video-item, 
+    .video-item:nth-child(1), 
+    .video-item:nth-child(5) { 
+      grid-column: span 1 !important; 
+      aspect-ratio: 16/9 !important; 
+    }
+    /* Keep short-form reel dimensions for vertical clips */
+    .video-item:nth-child(2), 
+    .video-item:nth-child(3) { 
+      aspect-ratio: 9/16 !important; 
+      max-height: 500px;
+    }
+
+    /* 5. Adjust Services and Stills */
+    .services-grid { grid-template-columns: 1fr; }
+    .service-item { padding: 32px 0; grid-template-columns: 40px 1fr; gap: 16px; }
+    .service-item:nth-child(odd) { padding-right: 0; border-right: none; }
+    .service-item:nth-last-child(-n+2) { border-bottom: 1px solid var(--mid); }
+    .service-item:last-child { border-bottom: none; }
+
+    .stills-grid { grid-template-columns: 1fr; gap: 16px; padding: 0 16px; }
+    
+</style>
+</head>
+<body>
+
+<!-- CURSOR -->
+<div class="cursor" id="cursor"></div>
+<div class="cursor-follower" id="cursorFollower"></div>
+
+<!-- CINEMATIC SCREEN-SPLIT LOADER -->
+<div id="loader">
+  <div class="loader-content">
+    <div class="loader-title-wrapper">
+      <span class="loader-word">ATHUL</span>
+      <span class="loader-word animate-outline">RAG</span>
+    </div>
+    <p class="loader-tagline">VISUAL STORYTELLER</p>
+  </div>
+  
+  <!-- The horizontal shutter plates -->
+  <div class="shutter-top"></div>
+  <div class="shutter-bottom"></div>
+  
+  <!-- Cinematic expanding lens frame -->
+  <div class="lens-frame"></div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">AR</a>
+  <ul class="nav-links">
+    <li><a href="#about">About</a></li>
+    <li><a href="#works">Works</a></li>
+    <li><a href="#services">Services</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-video-bg">
+    <video autoplay muted loop playsinline preload="none" loading="lazy">
+      <source src="assets/videos/clip01-preview.mp4" type="video/mp4">
+    </video>
+  </div>
+  <div class="hero-content">
+    <p class="hero-eyebrow">Based in Kerala, India</p>
+    <h1 class="hero-title">
+      <span class="line">ATHUL</span>
+      <span class="line">RAG</span>
+    </h1>
+    <div class="hero-sub">
+      <p class="hero-tagline">
+        <em>Editor</em> &nbsp;·&nbsp; <em>Cinematographer</em>
+      </p>
+      <div class="scroll-cue">
+        <div class="scroll-line"></div>
+        <span>Scroll</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MARQUEE -->
+<div class="marquee-wrap">
+  <div class="marquee-track">
+    <span class="marquee-item">CINEMATOGRAPHY <span class="marquee-dot">·</span></span>
+    <span class="marquee-item">VIDEO EDITING <span class="marquee-dot">·</span></span>
+    <span class="marquee-item">COLOR GRADING <span class="marquee-dot">·</span></span>
+    <span class="marquee-item">VISUAL STORYTELLING <span class="marquee-dot">·</span></span>
+    <span class="marquee-item">MOTION DESIGN <span class="marquee-dot">·</span></span>
+    <span class="marquee-item">REELS & SHORT FILMS <span class="marquee-dot">·</span></span>
+    <span class="marquee-item">CINEMATOGRAPHY <span class="marquee-dot">·</span></span>
+    <span class="marquee-item">VIDEO EDITING <span class="marquee-dot">·</span></span>
+    <span class="marquee-item">COLOR GRADING <span class="marquee-dot">·</span></span>
+    <span class="marquee-item">VISUAL STORYTELLING <span class="marquee-dot">·</span></span>
+    <span class="marquee-item">MOTION DESIGN <span class="marquee-dot">·</span></span>
+    <span class="marquee-item">REELS & SHORT FILMS <span class="marquee-dot">·</span></span>
+  </div>
+</div>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="about-img-wrap reveal">
+    <img src="assets/images/athul.jpeg" alt="Athul Rag">
+    <div class="about-img-frame"></div>
+  </div>
+  <div class="about-right">
+    <div class="section-label reveal">About</div>
+    <h2 class="about-heading reveal reveal-delay-1">
+      FRAMES<br>THAT <span>SPEAK</span>
+    </h2>
+    <p class="about-body reveal reveal-delay-2">
+      I'm Athul Rag — a cinematographer and editor who lives in the space between a perfectly composed frame and a precisely timed cut. Based in Kerala, I craft visual stories that resonate: from atmospheric short films to fast-paced reels, every project gets the same obsessive attention to light, motion, and emotion.
+    </p>
+    <p class="about-body reveal reveal-delay-2" style="margin-top:-20px">
+      Whether I'm behind the camera or in the edit suite, my goal is the same — to make the viewer feel something they didn't expect.
+    </p>
+    <div class="stats-row reveal reveal-delay-3">
+      <div class="stat">
+        <div class="stat-num">50<span>+</span></div>
+        <div class="stat-label">Projects</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">3<span>+</span></div>
+        <div class="stat-label">Years Active</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">∞</div>
+        <div class="stat-label">Frames Shot</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WORKS -->
+<section id="works">
+  <div class="section-label reveal">Selected Works</div>
+  <div class="works-header">
+    <h2 class="works-title reveal">
+      THE<br><em>REEL</em>
+    </h2>
+  </div>
+<div class="video-masonry-container">
+  
+  <div class="masonry-column">
+    <div class="video-item format-wide reveal" data-idx="0" data-link="https://www.instagram.com/reel/C-mDkpBPJM1/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip2-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">01</span></div>
+    </div>
+    
+    <div class="video-item format-vertical reveal" data-idx="3" data-link="https://www.instagram.com/reel/DJHOagpvZ6p/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip05-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">04</span></div>
+    </div>
+
+    <div class="video-item format-wide reveal" data-idx="6" data-link="https://www.instagram.com/reel/CnHQg9bJ2b8/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip08-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">07</span></div>
+    </div>
+
+    <div class="video-item format-vertical reveal" data-idx="9" data-link="https://www.instagram.com/reel/CbZ9UwOhPM9/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip11-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">10</span></div>
+    </div>
+  </div>
+
+  <div class="masonry-column">
+    <div class="video-item format-vertical reveal reveal-delay-1" data-idx="1" data-link="https://www.instagram.com/reel/DE7j8M1vuL3/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip03-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">02</span></div>
+    </div>
+
+    <div class="video-item format-wide reveal reveal-delay-1" data-idx="4" data-link="https://www.instagram.com/reel/DXCAz1EAsew/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip06-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">05</span></div>
+    </div>
+
+    <div class="video-item format-vertical reveal reveal-delay-1" data-idx="7" data-link="https://www.instagram.com/reel/Cyh414whFKE/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip09-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">08</span></div>
+    </div>
+
+    <div class="video-item format-wide reveal reveal-delay-1" data-idx="10" data-link="https://www.instagram.com/reel/CpHuzCJBZiv/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip12-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">11</span></div>
+    </div>
+  </div>
+
+  <div class="masonry-column">
+    <div class="video-item format-wide reveal reveal-delay-2" data-idx="2" data-link="https://www.instagram.com/reel/DWylDDiAlWW/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip15-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">03</span></div>
+    </div>
+
+    <div class="video-item format-vertical reveal reveal-delay-2" data-idx="5" data-link="https://www.instagram.com/reel/CvCvcL6BFaV/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip07-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">06</span></div>
+    </div>
+
+    <div class="video-item format-wide reveal reveal-delay-2" data-idx="8" data-link="https://www.instagram.com/reel/CpeUDqch-oU/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip10-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">09</span></div>
+    </div>
+
+    <div class="video-item format-vertical reveal reveal-delay-2" data-idx="11" data-link="https://www.instagram.com/reel/CcHQljqh--9/?utm_source=ig_web_copy_link&igsh=MzRlODBiNWFlZA==">
+      <video autoplay muted loop playsinline preload="none" loading="lazy">
+        <source src="assets/videos/clip13-preview.mp4" type="video/mp4">
+      </video>
+      <div class="video-overlay"><span class="video-num">12</span></div>
+    </div>
+  </div>
+
+</div>
+</section>
+
+<!-- SERVICES -->
+<section id="services">
+  <div class="section-label reveal">What I Do</div>
+  <div class="services-grid">
+    <div class="service-item reveal">
+      <span class="service-num">01</span>
+      <div>
+        <div class="service-name">CINEMATOGRAPHY</div>
+        <p class="service-desc">Handheld, gimbal, and tripod work across drama, music videos, brand content, and documentary. I compose for mood first, technical specs second.</p>
+      </div>
+    </div>
+    <div class="service-item reveal reveal-delay-1">
+      <span class="service-num">02</span>
+      <div>
+        <div class="service-name">VIDEO EDITING</div>
+        <p class="service-desc">Fast-paced reels to slow cinematic cuts — I read the material and give it the rhythm it needs. Premiere Pro & DaVinci workflow.</p>
+      </div>
+    </div>
+    <div class="service-item reveal reveal-delay-2">
+      <span class="service-num">03</span>
+      <div>
+        <div class="service-name">COLOR GRADING</div>
+        <p class="service-desc">Film emulation, moody teal-orange, clean natural grades — I match the grade to the emotion, not the trend.</p>
+      </div>
+    </div>
+    <div class="service-item reveal reveal-delay-3">
+      <span class="service-num">04</span>
+      <div>
+        <div class="service-name">INSTAGRAM REELS</div>
+        <p class="service-desc">Short-form content that stops the scroll. Tight cuts, atmospheric audio design, and motion that feels intentional — not template-made.</p>
+      </div>
+    </div>
+    <div class="service-item reveal">
+      <span class="service-num">05</span>
+      <div>
+        <div class="service-name">SHORT FILMS</div>
+        <p class="service-desc">End-to-end production support — from pre-production planning and shot lists to final delivery. I've helped bring multiple short films to life across Kerala.</p>
+      </div>
+    </div>
+    <div class="service-item reveal reveal-delay-1">
+      <span class="service-num">06</span>
+      <div>
+        <div class="service-name">BRAND CONTENT</div>
+        <p class="service-desc">Product showcases, event coverage, and visual identity films for brands that want to feel premium without looking generic.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STILLS -->
+<section id="stills">
+  <div class="section-label reveal">Stills</div>
+  <div class="stills-grid">
+    <div class="still-item reveal">
+      <img src="assets/images/photo1.jpg" alt="Still 1" loading="lazy">
+    </div>
+    <div class="still-item reveal reveal-delay-1">
+      <img src="assets/images/photo2.jpg" alt="Still 2" loading="lazy">
+    </div>
+    <div class="still-item reveal reveal-delay-2">
+      <img src="assets/images/photo3.jpg" alt="Still 3" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact">
+  <div class="contact-inner">
+    <div class="section-label reveal">Get In Touch</div>
+    <h2 class="contact-heading reveal reveal-delay-1">
+      LET'S<br>CREATE <span>TOGETHER</span>
+    </h2>
+    <div class="contact-links">
+      <a href="tel:+919048753195" class="contact-link-item reveal reveal-delay-2">
+        <span class="cl-icon">☏</span>
+        <div>
+          <span class="cl-label">Phone</span>
+          <span class="cl-value">+91 90487 53195</span>
+        </div>
+      </a>
+      <a href="https://www.instagram.com/athulragz" target="_blank" class="contact-link-item reveal reveal-delay-3">
+        <span class="cl-icon">◈</span>
+        <div>
+          <span class="cl-label">Instagram</span>
+          <span class="cl-value">@athulragz</span>
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <span class="footer-copy">© 2025 Athul Rag. All rights reserved.</span>
+  <span class="footer-name">ATHUL RAG</span>
+</footer>
+
+<script>
+// CINEMATIC SPLIT REVEAL INITIALIZATION
+window.addEventListener('load', () => {
+  // CRITICAL FIX: Force the browser to scroll back to the very top immediately on refresh
+  window.scrollTo(0, 0);
+
+  // Wait slightly for the words to reveal and fill with color beautifully
+  setTimeout(() => {
+    const loader = document.getElementById('loader');
+    loader.classList.add('reveal');
+    
+    // Unmount layout entirely from the DOM tree after the shutter slides out
+    setTimeout(() => {
+      loader.style.display = 'none';
+    }, 1600); 
+  }, 2300); 
+});
+
+// EXTRA SAFEGUARD: Force it even before the full page assets finish loading
+if ('scrollRestoration' in history) {
+  history.scrollRestoration = 'manual';
+}
+
+// CURSOR
+const cursor = document.getElementById('cursor');
+const follower = document.getElementById('cursorFollower');
+let mx = 0, my = 0, fx = 0, fy = 0;
+
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  cursor.style.transform = `translate(${mx - 4}px, ${my - 4}px)`;
+});
+
+(function animFollower() {
+  fx += (mx - fx) * 0.12;
+  fy += (my - fy) * 0.12;
+  follower.style.transform = `translate(${fx - 18}px, ${fy - 18}px)`;
+  requestAnimationFrame(animFollower);
+})();
+
+document.querySelectorAll('a, button, .video-item, .service-item, .still-item').forEach(el => {
+  el.addEventListener('mouseenter', () => follower.classList.add('hover'));
+  el.addEventListener('mouseleave', () => follower.classList.remove('hover'));
+});
+
+// SCROLL REVEAL
+const revealEls = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.classList.add('visible');
+      observer.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.1, rootMargin: '0px 0px -60px 0px' });
+revealEls.forEach(el => observer.observe(el));
+
+// VIDEO HOVER PLAY
+// SMART CONTROLS FOR AUTOPLAYING VIDEOS
+const gridVideos = document.querySelectorAll('.video-item video');
+
+// Use a simple screen width check to alter video behaviors safely
+if (window.innerWidth > 768) {
+  // Desktop: Only trigger playback sequences when viewing elements directly
+  const ioVideo = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) e.target.play();
+      else { e.target.pause(); e.target.currentTime = 0; }
+    });
+  }, { threshold: 0.3 });
+  gridVideos.forEach(v => ioVideo.observe(v));
+} else {
+  // Mobile/Tablets: Keep them playing silently inline to bypass tap hangups
+  gridVideos.forEach(v => {
+    v.setAttribute('autoplay', 'true');
+    v.play().catch(err => console.log("Autoplay waiting for touch..."));
+  });
+}
+
+// ==========================================
+// NEW INSTAGRAM LINK REDIRECTION ENGINE 🚀
+// ==========================================
+const items = document.querySelectorAll('.video-item');
+
+items.forEach(item => {
+  item.style.cursor = 'pointer'; // Visual indicator that it's a clickable link
+  
+  item.addEventListener('click', (e) => {
+    // Fetch the target instagram post URL directly from your data attribute
+    const instagramUrl = item.getAttribute('data-link');
+    
+    if (instagramUrl) {
+      // Cleanly pop open the destination URL in a fast, brand-new browser tab
+      window.open(instagramUrl, '_blank', 'noopener,noreferrer');
+    }
+  });
+});
+
+// STATS COUNTER
+function animateCount(el, target, suffix='') {
+  let start = 0;
+  const step = target / 60;
+  const timer = setInterval(() => {
+    start += step;
+    if (start >= target) { el.textContent = target + suffix; clearInterval(timer); return; }
+    el.textContent = Math.floor(start) + suffix;
+  }, 16);
+}
+const statsObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    statsObs.unobserve(e.target);
+    e.target.querySelectorAll('.stat-num').forEach(el => {
+      const text = el.textContent;
+      if (text.includes('∞')) return;
+      const num = parseInt(text);
+      const suffix = text.replace(/\d/g, '');
+      el.innerHTML = '0' + (suffix ? `<span>${suffix}</span>` : '');
+      animateCount(el.querySelector ? el : el, num, suffix);
+      
+      let n = 0;
+      const tgt = num;
+      const s = el.querySelector('span');
+      const t = setInterval(() => {
+        n += Math.ceil(tgt/40);
+        if (n >= tgt) { n = tgt; clearInterval(t); }
+        el.childNodes[0].textContent = n;
+      }, 20);
+    });
+  });
+  }, { threshold: 0.5 });
+const statsRow = document.querySelector('.stats-row');
+if (statsRow) statsObs.observe(statsRow);
+</script>
+</body>
+</html>
